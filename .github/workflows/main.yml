@@ -1,0 +1,48 @@
+name: jobs
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry:
+        type: boolean
+        default: false
+      ids:
+        type: string
+        default: ""
+      check:
+        type: boolean
+        default: false
+concurrency:
+  group: ${{ (inputs.dry || inputs.check) && 'jobs-check' || 'jobs' }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -q --disable-pip-version-check cryptography
+      - run: python start.py
+        env:
+          K: ${{ secrets.K }}
+          C: ${{ secrets.C }}
+          A: ${{ secrets.A }}
+          DRY: ${{ inputs.dry && '1' || '0' }}
+          IDS: ${{ inputs.ids }}
+          CHECK: ${{ inputs.check && '1' || '0' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ github.run_id }}
+          path: o/
+          if-no-files-found: ignore
+          retention-days: 90
